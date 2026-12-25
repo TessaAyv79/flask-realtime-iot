@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Smart Home Temperature Monitor</title>
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; background: #f4f7fb; color: #1f2937; }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 32px; }
+    h1 { margin-bottom: 8px; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 24px 0; }
+    .card { background: white; border-radius: 14px; padding: 18px; box-shadow: 0 8px 24px rgba(0,0,0,.08); }
+    .label { color: #6b7280; font-size: 14px; }
+    .value { font-size: 28px; font-weight: bold; margin-top: 8px; }
+    .ok { color: #0f9d58; }
+    .warn { color: #d97706; }
+    table { width: 100%; border-collapse: collapse; background: white; border-radius: 14px; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,.08); }
+    th, td { padding: 12px 14px; border-bottom: 1px solid #e5e7eb; text-align: left; }
+    th { background: #1f4e79; color: white; }
+    tr:last-child td { border-bottom: none; }
+    .note { margin-top: 16px; color: #6b7280; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Smart Home Temperature Monitor</h1>
+    <p>Live WebSocket updates with a simple offline buffer and retry simulation.</p>
+
+    <div class="grid">
+      <div class="card">
+        <div class="label">Latest Temperature</div>
+        <div class="value" id="tempValue">-- °C</div>
+      </div>
+      <div class="card">
+        <div class="label">Connection</div>
+        <div class="value" id="connectionValue">Unknown</div>
+      </div>
+      <div class="card">
+        <div class="label">Buffered Readings</div>
+        <div class="value" id="bufferValue">0</div>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Temperature (°C)</th>
+        </tr>
+      </thead>
+      <tbody id="historyBody"></tbody>
+    </table>
+    <p class="note">Tip: every few cycles the app simulates a brief network outage, buffers readings, and then synchronizes them after reconnect.</p>
+  </div>
+
+  <script>
+    const socket = io();
+    const historyBody = document.getElementById("historyBody");
+    const tempValue = document.getElementById("tempValue");
+    const connectionValue = document.getElementById("connectionValue");
+    const bufferValue = document.getElementById("bufferValue");
+
+    function prependRow(reading) {
+      const row = document.createElement("tr");
+      row.innerHTML = `<td>${reading.timestamp}</td><td>${reading.temperature_c}</td>`;
+      historyBody.prepend(row);
+      while (historyBody.children.length > 10) {
+        historyBody.removeChild(historyBody.lastChild);
+      }
+    }
+
+    function updateStatus(status) {
+      connectionValue.textContent = status.connected ? "Online" : "Offline";
+      connectionValue.className = "value " + (status.connected ? "ok" : "warn");
+      bufferValue.textContent = status.buffered_count;
+    }
+
+    fetch("/api/temperature/history")
+      .then(r => r.json())
+      .then(data => data.slice().reverse().forEach(prependRow));
+
+    fetch("/api/status")
+      .then(r => r.json())
+      .then(updateStatus);
+
+    socket.on("temperature_update", (reading) => {
+      tempValue.textContent = `${reading.temperature_c} °C`;
+      prependRow(reading);
+      fetch("/api/status").then(r => r.json()).then(updateStatus);
+    });
+
+    socket.on("status_update", (status) => {
+      updateStatus(status);
+    });
+  </script>
+</body>
+</html>
