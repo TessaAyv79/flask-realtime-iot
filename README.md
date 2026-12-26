@@ -2,8 +2,6 @@
 
 **Two small apps that move simulated sensor data with MQTT and WebSockets.**
 
-> Coursework for CST8916 Remote Data and Real-Time Applications, Algonquin College, 2026.
-
 | Folder | What it does |
 |---|---|
 | `mqtt-publisher/` | Publishes temperatures to an MQTT broker, with connection retries and a separate subscriber |
